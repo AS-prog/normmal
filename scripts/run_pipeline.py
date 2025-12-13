@@ -10,8 +10,9 @@ project_root = Path(__file__).parent.parent
 sys.path.insert(0, str(project_root))
 
 from src.db import get_ready_connection
-from src.ingestion import ingest_csv, list_tables, get_row_count
-from src.transformations import run_transformations
+from src.ingestion.loader import ingest_csv, list_tables, get_row_count
+from src.staging.cleaner import run_staging
+from src.curated.dimensional import run_curated
 from src.quality import run_validations
 
 # Configurar logging
@@ -49,10 +50,16 @@ def main():
     rows = ingest_csv(conn, csv_path, "weather_readings")
     log.info(f"  → {rows:,} filas cargadas")
     
-    # Transformaciones
-    log.info("Ejecutando transformaciones...")
-    stats = run_transformations(conn)
-    for table, count in stats.items():
+    # Staging: raw → staging
+    log.info("Ejecutando staging (limpieza)...")
+    staging_stats = run_staging(conn)
+    for table, count in staging_stats.items():
+        log.info(f"  → {table}: {count:,} filas")
+    
+    # Curated: staging → modelo dimensional
+    log.info("Ejecutando curated (modelo dimensional)...")
+    curated_stats = run_curated(conn)
+    for table, count in curated_stats.items():
         log.info(f"  → {table}: {count:,} filas")
     
     # Validaciones
